@@ -1,0 +1,32 @@
+[package]
+name = "quietkeep"
+description = "Standalone homelab patch and telemetry manager"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
+tauri-plugin-opener = "2"
+qk-core = { path = "../qk-core" }
+qk-store = { path = "../qk-store" }
+serde = { version = "1", features = ["derive"] }
+qk-collect = { path = "../qk-collect" }
+tokio = { version = "1", features = ["time"] }
+qk-intel = { path = "../qk-intel" }
+qk-net = { path = "../qk-net" }
+qk-proto = { path = "../qk-proto" }
+tokio-rustls = "0.26"
+rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging"] }

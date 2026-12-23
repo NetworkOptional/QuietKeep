@@ -1,0 +1,21 @@
+[Unit]
+Description=QuietKeep host agent
+Documentation=https://networkoptional.com/quietkeep/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quietkeep
+Group=quietkeep
+ExecStart=/usr/local/bin/quietkeep-agent
+Restart=on-failure
+RestartSec=5
+# Sandboxing is deliberately shallow: the service exists to modify the system through
+# sudo, and systemd restrictions like NoNewPrivileges or ProtectSystem would block sudo
+# itself or the package operations. Least privilege comes from the exact-command sudoers
+# rule instead. These are safe to keep:
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
