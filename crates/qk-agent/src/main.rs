@@ -340,16 +340,22 @@ async fn serve_conn(stream: TcpStream, acceptor: TlsAcceptor, state: Arc<PathBuf
     }
 }
 
-fn print_sudoers() {
+/// Writes the exact sudoers rule for this distro directly to the target file, so the
+/// rule never passes through stdout or logs. The installer validates it with visudo after.
+fn write_sudoers(path: &str) -> std::io::Result<()> {
     let rule = qk_collect::sudoers_rule_aliased("quietkeep", os_type(), "QUIETKEEP_AGENT");
-    println!("{rule}");
+    std::fs::write(path, rule)
 }
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--print-sudoers") {
-        print_sudoers();
+    if let Some(pos) = args.iter().position(|a| a == "--write-sudoers") {
+        let Some(path) = args.get(pos + 1) else {
+            eprintln!("usage: quietkeep-agent --write-sudoers <path>");
+            std::process::exit(2);
+        };
+        write_sudoers(path)?;
         return Ok(());
     }
     let state = state_dir();

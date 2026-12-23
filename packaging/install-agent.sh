@@ -26,8 +26,8 @@ mkdir -p /etc/quietkeep-agent
 chown quietkeep:quietkeep /etc/quietkeep-agent
 chmod 0750 /etc/quietkeep-agent
 
-# The agent itself prints the exact sudoers rule for this distro, so there is one source of truth.
-/usr/local/bin/quietkeep-agent --print-sudoers > /etc/sudoers.d/quietkeep-agent.tmp
+# The agent itself writes the exact sudoers rule for this distro, so there is one source of truth.
+/usr/local/bin/quietkeep-agent --write-sudoers /etc/sudoers.d/quietkeep-agent.tmp
 chmod 0440 /etc/sudoers.d/quietkeep-agent.tmp
 if command -v visudo >/dev/null 2>&1; then
     visudo -cf /etc/sudoers.d/quietkeep-agent.tmp >/dev/null || { echo "error: sudoers rule failed validation" >&2; rm -f /etc/sudoers.d/quietkeep-agent.tmp; exit 1; }
