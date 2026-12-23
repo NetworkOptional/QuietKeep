@@ -116,6 +116,7 @@ fn main() {
             commands::add_host,
             commands::update_host,
             commands::delete_host,
+            commands::delete_hosts,
             commands::recent_activity,
             commands::pick_import_csv,
             commands::commit_import,

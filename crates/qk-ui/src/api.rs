@@ -95,6 +95,14 @@ pub async fn delete_host(id: i64) -> Result<bool, String> {
     invoke("delete_host", args(&A { id })).await
 }
 
+pub async fn delete_hosts(ids: Vec<i64>) -> Result<usize, String> {
+    #[derive(Serialize)]
+    struct A {
+        ids: Vec<i64>,
+    }
+    invoke("delete_hosts", args(&A { ids })).await
+}
+
 pub async fn recent_activity() -> Result<Vec<Activity>, String> {
     invoke("recent_activity", JsValue::UNDEFINED).await
 }

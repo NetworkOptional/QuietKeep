@@ -15,6 +15,9 @@ pub fn HostsPanel(hosts: RwSignal<Vec<Host>>, refresh: Callback<()>) -> impl Int
     let busy = RwSignal::new(None::<i64>);
     let enrolling = RwSignal::new(None::<Host>);
     let scan_busy = RwSignal::new(false);
+    let selected = RwSignal::new(std::collections::BTreeSet::<i64>::new());
+    let bulk_pending = RwSignal::new(None::<Vec<i64>>);
+    let delete_all_pending = RwSignal::new(false);
 
     let verify = move |h: Host| {
         busy.set(Some(h.id));
@@ -84,10 +87,59 @@ pub fn HostsPanel(hosts: RwSignal<Vec<Host>>, refresh: Callback<()>) -> impl Int
     let confirm_delete = move |_| {
         let Some(host) = pending_delete.get_untracked() else { return };
         pending_delete.set(None);
+        selected.update(|s| {
+            s.remove(&host.id);
+        });
+        let name = host.spec.name.clone();
         spawn_local(async move {
-            if let Err(e) = api::delete_host(host.id).await {
-                notice.set(Some(format!("Delete failed: {e}")));
+            match api::delete_host(host.id).await {
+                Ok(_) => notice.set(Some(format!("Removed {name}."))),
+                Err(e) => notice.set(Some(format!("Delete failed: {e}"))),
             }
+            refresh.run(());
+        })
+    };
+
+    let toggle_select = move |id: i64| {
+        selected.update(|s| {
+            if !s.insert(id) {
+                s.remove(&id);
+            }
+        });
+    };
+    let toggle_select_all = move |_| {
+        let all: Vec<i64> = hosts.get_untracked().iter().map(|h| h.id).collect();
+        selected.update(|s| {
+            if !all.is_empty() && s.len() == all.len() {
+                s.clear();
+            } else {
+                *s = all.iter().copied().collect();
+            }
+        });
+    };
+    let confirm_bulk = move |_| {
+        let Some(ids) = bulk_pending.get_untracked() else { return };
+        bulk_pending.set(None);
+        delete_typed.set(String::new());
+        spawn_local(async move {
+            match api::delete_hosts(ids).await {
+                Ok(n) => notice.set(Some(format!("Deleted {n} hosts."))),
+                Err(e) => notice.set(Some(format!("Delete failed: {e}"))),
+            }
+            selected.set(std::collections::BTreeSet::new());
+            refresh.run(());
+        })
+    };
+    let confirm_delete_all = move |_| {
+        delete_all_pending.set(false);
+        delete_typed.set(String::new());
+        let ids: Vec<i64> = hosts.get_untracked().iter().map(|h| h.id).collect();
+        spawn_local(async move {
+            match api::delete_hosts(ids).await {
+                Ok(n) => notice.set(Some(format!("Deleted all {n} hosts."))),
+                Err(e) => notice.set(Some(format!("Delete failed: {e}"))),
+            }
+            selected.set(std::collections::BTreeSet::new());
             refresh.run(());
         })
     };
@@ -123,6 +175,18 @@ pub fn HostsPanel(hosts: RwSignal<Vec<Host>>, refresh: Callback<()>) -> impl Int
             <button class="btn" on:click=scan_all disabled=move || scan_busy.get()>
                 {move || if scan_busy.get() { "Scanning..." } else { "Scan trusted hosts" }}
             </button>
+            <button class="btn danger" disabled=move || selected.with(|s| s.is_empty())
+                on:click=move |_| {
+                    delete_typed.set(String::new());
+                    bulk_pending.set(Some(selected.get_untracked().iter().copied().collect()));
+                }>
+                {move || format!("Delete selected ({})", selected.with(|s| s.len()))}
+            </button>
+            <button class="btn subtle" disabled=move || hosts.with(|h| h.is_empty())
+                title="Removes every host from QuietKeep"
+                on:click=move |_| { delete_typed.set(String::new()); delete_all_pending.set(true); }>
+                "Delete all hosts"
+            </button>
             <span class="muted">{move || notice.get().unwrap_or_default()}</span>
         </div>
 
@@ -137,6 +201,14 @@ pub fn HostsPanel(hosts: RwSignal<Vec<Host>>, refresh: Callback<()>) -> impl Int
             <table class="table">
                 <thead>
                     <tr>
+                        <th>
+                            <input type="checkbox" title="Select all hosts"
+                                prop:checked=move || {
+                                    let n = hosts.with(|h| h.len());
+                                    n > 0 && selected.with(|s| s.len() == n)
+                                }
+                                on:click=toggle_select_all />
+                        </th>
                         <th>"Name"</th>
                         <th>"Address"</th>
                         <th>"OS"</th>
@@ -156,6 +228,11 @@ pub fn HostsPanel(hosts: RwSignal<Vec<Host>>, refresh: Callback<()>) -> impl Int
                             let trusted = host.host_key_trusted;
                             view! {
                                 <tr>
+                                    <td>
+                                        <input type="checkbox"
+                                            prop:checked=move || selected.with(|s| s.contains(&id))
+                                            on:click=move |_| toggle_select(id) />
+                                    </td>
                                     <td title=format!("Agent on port 9844")>{host.spec.name.clone()}</td>
                                     <td class="mono">{host.spec.address.clone()}</td>
                                     <td title=format!("Package manager: {}", host.spec.os_type)>
@@ -303,6 +380,42 @@ pub fn HostsPanel(hosts: RwSignal<Vec<Host>>, refresh: Callback<()>) -> impl Int
                         <button class="btn danger"
                             disabled=move || pending_delete.with(|h| h.as_ref().map(|h| h.spec.name != delete_typed.get()).unwrap_or(true))
                             on:click=confirm_delete>"Delete host"</button>
+                    </div>
+                </div>
+            </div>
+        </Show>
+
+        <Show when=move || bulk_pending.with(|p| p.is_some())>
+            <div class="modal-backdrop">
+                <div class="modal">
+                    <h2>"Remove hosts"</h2>
+                    <p>{move || bulk_pending.get().map(|ids| format!("Remove {} hosts from QuietKeep? Their trusted keys and scan results are deleted. History stays in the activity log. Type delete to confirm.", ids.len())).unwrap_or_default()}</p>
+                    <input class="search" type="text" autocomplete="off" placeholder="delete"
+                        prop:value=move || delete_typed.get()
+                        on:input=move |ev| delete_typed.set(event_target_value(&ev)) />
+                    <div class="modal-actions">
+                        <button class="btn" on:click=move |_| bulk_pending.set(None)>"Cancel"</button>
+                        <button class="btn danger"
+                            disabled=move || delete_typed.get() != "delete"
+                            on:click=confirm_bulk>"Delete hosts"</button>
+                    </div>
+                </div>
+            </div>
+        </Show>
+
+        <Show when=move || delete_all_pending.get()>
+            <div class="modal-backdrop">
+                <div class="modal">
+                    <h2>"Remove every host"</h2>
+                    <p>{move || format!("This removes all {} hosts from QuietKeep. Their trusted keys and scan results are deleted and every host has to be added and enrolled again to be managed. History stays in the activity log. Type delete all to confirm.", hosts.with(|h| h.len()))}</p>
+                    <input class="search" type="text" autocomplete="off" placeholder="delete all"
+                        prop:value=move || delete_typed.get()
+                        on:input=move |ev| delete_typed.set(event_target_value(&ev)) />
+                    <div class="modal-actions">
+                        <button class="btn" on:click=move |_| delete_all_pending.set(false)>"Cancel"</button>
+                        <button class="btn danger"
+                            disabled=move || delete_typed.get() != "delete all"
+                            on:click=confirm_delete_all>"Delete all hosts"</button>
                     </div>
                 </div>
             </div>

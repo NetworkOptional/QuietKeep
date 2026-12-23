@@ -2,6 +2,12 @@
 
 QuietKeep follows semantic versioning. Versions below 1.0.0 are pre-release builds of the Rust rewrite.
 
+## 1.0.0-rc.2
+
+- Hosts can be selected with checkboxes and deleted in batches from the hosts page.
+- A delete all hosts option removes the whole fleet after a typed confirmation.
+- Dependency updates: sha2 0.11.3.
+
 ## 1.0.0-rc.1
 
 First release candidate for 1.0.0.

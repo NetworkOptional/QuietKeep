@@ -81,6 +81,17 @@ pub fn delete_host(state: State<'_, AppState>, id: i64) -> CmdResult<bool> {
 }
 
 #[tauri::command]
+pub fn delete_hosts(state: State<'_, AppState>, ids: Vec<i64>) -> CmdResult<usize> {
+    let mut removed = 0;
+    for id in ids {
+        if store(&state).delete_host(id).map_err(err)? {
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
+#[tauri::command]
 pub fn recent_activity(state: State<'_, AppState>) -> CmdResult<Vec<Activity>> {
     store(&state).recent_activity(50).map_err(err)
 }
