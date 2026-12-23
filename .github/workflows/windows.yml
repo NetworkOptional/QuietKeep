@@ -32,7 +32,16 @@ jobs:
         run: cargo test --locked --workspace --exclude qk-ui
       - name: Build installers
         working-directory: crates/quietkeep
-        run: cargo tauri build
+        shell: pwsh
+        run: |
+          # WiX MSI versions allow only numeric prerelease identifiers, so release
+          # candidates (1.0.0-rc.1) build the NSIS setup only. Final versions build both.
+          $v = (Get-Content ../../Cargo.toml | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($v -match '-[a-zA-Z]') {
+            cargo tauri build --bundles nsis
+          } else {
+            cargo tauri build
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: quietkeep-windows
