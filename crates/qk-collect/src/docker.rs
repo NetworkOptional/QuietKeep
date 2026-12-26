@@ -838,7 +838,7 @@ mod image_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod compose_access_tests {
     use super::compose_access_all;
     use std::os::unix::fs::PermissionsExt;
