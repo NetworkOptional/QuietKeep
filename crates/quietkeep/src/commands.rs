@@ -253,6 +253,11 @@ async fn scan_transport(
             let mut conn = crate::agent::connect_agent(&h.spec.address, Some(fp), &identity)
                 .await
                 .map_err(|e| e.to_string())?;
+            if let Ok(qk_proto::Response::Hello { agent_version, .. }) =
+                conn.request(&qk_proto::Request::Hello).await.map_err(|e| e.to_string())
+            {
+                let _ = store(&app.state::<AppState>()).record_agent_version(h.id, &agent_version);
+            }
             match conn.request(&qk_proto::Request::Scan).await.map_err(|e| e.to_string())? {
                 qk_proto::Response::Scan { result, telemetry } => Ok((*result, telemetry)),
                 _ => Err("unexpected reply from the agent".into()),

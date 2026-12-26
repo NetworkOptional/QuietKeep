@@ -220,7 +220,7 @@ pub fn HostsPanel(hosts: RwSignal<Vec<Host>>, refresh: Callback<()>) -> impl Int
                     </tr>
                 </thead>
                 <tbody>
-                    <For each=move || hosts.get() key=|h| (h.id, h.host_key.clone(), h.access_ok, h.agent_detected) let:host>
+                    <For each=move || hosts.get() key=|h| (h.id, h.host_key.clone(), h.access_ok, h.agent_detected, h.agent_version.clone()) let:host>
                         {
                             let h = host.clone();
                             let h_ssh = host.clone();
@@ -242,9 +242,12 @@ pub fn HostsPanel(hosts: RwSignal<Vec<Host>>, refresh: Callback<()>) -> impl Int
                                     <td>{if host.spec.has_docker { "Yes" } else { "No" }}</td>
                                     <td>
                                         {if host.agent_detected {
-                                            view! { <span class="pill ok">"Yes"</span> }
+                                            match host.agent_version.clone() {
+                                                Some(v) => view! { <span class="pill ok" title="Agent version reported in the last scan">{format!("Yes, v{v}")}</span> }.into_any(),
+                                                None => view! { <span class="pill ok">"Yes"</span> }.into_any(),
+                                            }
                                         } else {
-                                            view! { <span class="pill warn">"No"</span> }
+                                            view! { <span class="pill warn">"No"</span> }.into_any()
                                         }}
                                     </td>
                                     <td>

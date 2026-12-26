@@ -33,6 +33,8 @@ pub struct Host {
     pub os_name: Option<String>,
     #[serde(default)]
     pub agent_detected: bool,
+    #[serde(default)]
+    pub agent_version: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

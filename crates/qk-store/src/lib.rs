@@ -28,6 +28,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0017_transport.sql"),
     include_str!("migrations/0018_agent_detected.sql"),
     include_str!("migrations/0019_compose_writable.sql"),
+    include_str!("migrations/0020_agent_version.sql"),
 ];
 
 /// A host's reported release and whether a package list was collected.
@@ -78,6 +79,8 @@ pub struct Host {
     pub os_name: Option<String>,
     /// An agent answered on this host the last time it was scanned or tested.
     pub agent_detected: bool,
+    /// Version the agent reported in its handshake, refreshed on every scan.
+    pub agent_version: Option<String>,
 }
 
 /// Patch state of one host from its most recent scan.
@@ -313,6 +316,11 @@ impl Store {
         let mut stmt = self.conn.prepare("SELECT host_id, name FROM pending_updates")?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn record_agent_version(&mut self, id: i64, version: &str) -> Result<()> {
+        self.conn.execute("UPDATE hosts SET agent_version = ?2 WHERE id = ?1", rusqlite::params![id, version])?;
+        Ok(())
     }
 
     pub fn record_os_release(&mut self, id: i64, os_id: &str, os_version: &str) -> Result<()> {
@@ -727,7 +735,7 @@ pub fn record_metrics(&mut self, id: i64, m: &MetricSample, kernel: &str, os_nam
     }
 }
 
-const HOST_COLS: &str = "id, name, address, username, os_type, is_patch_target, has_docker, host_key, access_ok, os_name, transport, agent_detected";
+const HOST_COLS: &str = "id, name, address, username, os_type, is_patch_target, has_docker, host_key, access_ok, os_name, transport, agent_detected, agent_version";
 
 fn map_host(r: &rusqlite::Row<'_>) -> rusqlite::Result<Host> {
     let os: String = r.get(4)?;
@@ -752,6 +760,7 @@ fn map_host(r: &rusqlite::Row<'_>) -> rusqlite::Result<Host> {
         access_ok: r.get(8)?,
         os_name: r.get(9)?,
         agent_detected: r.get(11)?,
+        agent_version: r.get(12)?,
         host_key,
     })
 }
