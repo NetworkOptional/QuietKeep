@@ -70,6 +70,8 @@ Hosts marked as running Docker get their containers scanned along with everythin
 
 QuietKeep can also move a hand-made container into a generated compose file so it becomes updatable, pin an image to an exact build and clean up images no container uses anymore. When an update keeps a copy of the old container for rollback, the copy can be removed from the same page once the new one proves itself.
 
+If the agent cannot write a compose file because it belongs to root or another user, the scan says so on the Docker page along with the one command that fixes it. The everyday questions below explain why QuietKeep works this way.
+
 ## 8. Security
 
 The Security page matches your waiting updates and Docker images against two public vulnerability lists: the CISA catalog of vulnerabilities known to be exploited and the OSV database. Downloading those lists is the only time QuietKeep ever contacts the internet and it happens only after you allow it on that page. Nothing about your computers is ever sent anywhere.
@@ -89,3 +91,7 @@ The Security page matches your waiting updates and Docker images against two pub
 **A scan says the agent is unreachable.** Check that the computer is on, that the service is running with `sudo systemctl status quietkeep-agent` and that the firewall still allows the agent port for the network QuietKeep is on.
 
 **Removing a host.** Delete it from the host list. To delete several hosts at once, tick the checkbox on each host row or the checkbox in the header row to select the whole list, then click Delete selected and type delete to confirm. Delete all hosts in the toolbar removes the entire fleet in one step and asks you to type delete all first. Either way the host trusted keys and scan results are removed while the history stays in the activity log. To fully remove the agent from the computer itself, stop and disable the quietkeep-agent service, delete its files and remove the quietkeep user. The agent never changes anything else on the computer.
+
+**Image updates fail because QuietKeep cannot write the compose file.** Compose files often belong to root or to whichever user created them and the agent runs as its own unprivileged user, so it cannot always write them. When a scan finds this, the Docker page names the exact file and shows the command to run once on that host: `sudo chgrp quietkeep FILE && sudo chmod g+w FILE` with FILE replaced by the path shown. This gives the quietkeep group write permission on that one file and nothing else. Updates work from then on.
+
+Why does QuietKeep not fix this itself? Two other designs were considered and rejected. The agent could get another sudo rule for writing compose files, but that would hand it a permanent write permission far beyond the one file and every added privilege is more attack surface if the agent is ever compromised. It could also write through the docker daemon itself, since the docker group is effectively root access, but relying on that violates the spirit of least privilege even though it does not violate the letter. Asking you to delegate write permission on exactly the files you choose keeps the agent honest: it can never write anything you did not explicitly allow.

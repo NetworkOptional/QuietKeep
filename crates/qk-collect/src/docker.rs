@@ -33,6 +33,10 @@ pub struct Container {
     /// When a stopped container stopped, as unix time.
     #[serde(default)]
     pub finished_at: Option<i64>,
+    /// Whether the agent user can write the compose file. Probed locally at scan time,
+    /// `None` when the container has no compose file or the probe did not run.
+    #[serde(default)]
+    pub compose_writable: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -73,6 +77,7 @@ pub fn parse_ps(output: &str) -> Vec<Container> {
             local_digests: Vec::new(),
             configured_image: None,
             finished_at: None,
+            compose_writable: None,
         })
         .collect()
 }
@@ -82,6 +87,29 @@ pub async fn inventory(conn: &impl Runner) -> Result<Vec<Container>> {
         .run(&Command::new("docker").args(["ps", "-a", "--format", "{{json .}}"]))
         .await?;
     Ok(parse_ps(&String::from_utf8_lossy(&out.stdout)))
+}
+
+/// True when every file in the possibly comma-separated compose file label can be
+/// opened for writing by the current user. Opening does not modify the file.
+fn compose_file_writable(paths: &str) -> bool {
+    paths.split(',').all(|p| {
+        let p = p.trim();
+        !p.is_empty()
+            && std::fs::metadata(p).map(|m| m.is_file()).unwrap_or(false)
+            && std::fs::OpenOptions::new().write(true).open(p).is_ok()
+    })
+}
+
+/// Fills `compose_writable` by probing each unique compose file on the local filesystem.
+/// Runs on the host being scanned, so the probe reflects the agent user's permissions.
+pub fn probe_compose_writable(containers: &mut [Container]) {
+    let mut cache: HashMap<String, bool> = HashMap::new();
+    for c in containers.iter_mut() {
+        if let Some(f) = &c.config_file {
+            let w = *cache.entry(f.clone()).or_insert_with(|| compose_file_writable(f));
+            c.compose_writable = Some(w);
+        }
+    }
 }
 
 async fn local_digests(conn: &impl Runner, image: &str) -> Result<Option<Vec<String>>> {

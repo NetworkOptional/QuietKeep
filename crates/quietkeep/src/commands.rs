@@ -657,6 +657,7 @@ async fn docker_one(app: &AppHandle, h: Host) -> CmdResult<()> {
                         finished_at: c.finished_at,
                         stopped_days: None,
                         snoozed: false,
+                        compose_writable: c.compose_writable,
                     };
                     let a = a.and_then(|a| {
                         let known = |k: &Option<String>| k.as_deref().is_some_and(|k| k != "unknown");
@@ -1174,13 +1175,13 @@ async fn apply_image_change_agent(
             };
             if !e.success() {
                 return Err(match e.exit_status {
-                    Some(3) => format!("QuietKeep cannot write the .env file next to {file}. Check its owner and permissions."),
+                    Some(3) => format!("QuietKeep cannot write the .env file next to {file}. The one-time fix is in the user guide under Compose file permissions."),
                     _ => format!("The line image: {old} was not found in {file} and no matching .env variable was found, so change it by hand."),
                 });
             }
             e.stdout.trim().to_string()
         } else if edit.exit_status == Some(3) {
-            return Err(format!("QuietKeep cannot write {file}. Check its owner and permissions."));
+            return Err(format!("QuietKeep cannot write {file}. On the host run once: sudo chgrp quietkeep {file} && sudo chmod g+w {file}"));
         } else {
             return Err(format!("Changing {file} failed: {}", edit.stdout.trim()));
         };

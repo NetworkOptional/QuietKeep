@@ -2,6 +2,12 @@
 
 QuietKeep follows semantic versioning. Versions below 1.0.0 are pre-release builds of the Rust rewrite.
 
+## 1.0.0-rc.3
+
+- Docker scans now probe whether the agent can write each compose file and the Docker page names the exact file with the one-time fix command before an update is attempted.
+- Update errors for unwritable compose files now include the exact remediation command.
+- The user guide gains a compose file permissions answer explaining guided delegation and why sudo and docker daemon write alternatives were rejected.
+
 ## 1.0.0-rc.2
 
 - Hosts can be selected with checkboxes and deleted in batches from the hosts page.

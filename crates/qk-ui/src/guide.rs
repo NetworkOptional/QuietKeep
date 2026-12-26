@@ -138,6 +138,11 @@ pub fn GuidePanel() -> impl IntoView {
                 "an update keeps a copy of the old container for rollback, the copy can be removed from the same "
                 "page once the new one proves itself."
             </p>
+            <p>
+                "If the agent cannot write a compose file because it belongs to root or another user, the scan "
+                "says so on the Docker page along with the one command that fixes it. The everyday questions "
+                "below explain why QuietKeep works this way."
+            </p>
         </section>
 
         <section class="card">
@@ -185,6 +190,25 @@ pub fn GuidePanel() -> impl IntoView {
                 "while the history stays in the activity log. To fully remove the agent from the computer itself, "
                 "stop and disable the quietkeep-agent service, delete its files and remove the quietkeep user. "
                 "The agent never changes anything else on the computer."
+            </p>
+            <p><strong>"Image updates fail because QuietKeep cannot write the compose file."</strong></p>
+            <p>
+                "Compose files often belong to root or to whichever user created them and the agent runs as its "
+                "own unprivileged user, so it cannot always write them. When a scan finds this, the Docker page "
+                "names the exact file and shows the command to run once on that host: "
+                <span class="mono">"sudo chgrp quietkeep FILE && sudo chmod g+w FILE"</span>
+                " with FILE replaced by the path shown. This gives the quietkeep group write permission on that "
+                "one file and nothing else. Updates work from then on."
+            </p>
+            <p>
+                "Why does QuietKeep not fix this itself? Two other designs were considered and rejected. The "
+                "agent could get another sudo rule for writing compose files, but that would hand it a permanent "
+                "write permission far beyond the one file and every added privilege is more attack surface if "
+                "the agent is ever compromised. It could also write through the docker daemon itself, since the "
+                "docker group is effectively root access, but relying on that violates the spirit of least "
+                "privilege even though it does not violate the letter. Asking you to delegate write permission "
+                "on exactly the files you choose keeps the agent honest: it can never write anything you did not "
+                "explicitly allow."
             </p>
         </section>
     }

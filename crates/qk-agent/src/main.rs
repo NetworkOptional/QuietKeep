@@ -214,6 +214,7 @@ async fn docker_request(req: &Request) -> Response {
         Request::DockerScan { check_registry } => {
             let r = async {
                 let mut containers = qk_collect::docker::inventory(&LocalRunner).await?;
+                qk_collect::docker::probe_compose_writable(&mut containers);
                 qk_collect::docker::check_updates(&LocalRunner, &mut containers, *check_registry).await?;
                 let unused = match qk_collect::docker::unused_images(&LocalRunner).await {
                     Ok(Ok(list)) => Some(list.len()),

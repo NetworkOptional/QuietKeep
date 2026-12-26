@@ -266,6 +266,8 @@ pub struct ContainerRow {
     pub stopped_days: Option<i64>,
     #[serde(default)]
     pub snoozed: bool,
+    #[serde(default)]
+    pub compose_writable: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
