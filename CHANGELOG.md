@@ -2,6 +2,11 @@
 
 QuietKeep follows semantic versioning. Versions below 1.0.0 are pre-release builds of the Rust rewrite.
 
+## 1.0.0-rc.4
+
+- Compose file permission errors now open a centered red dialog with the remediation command instead of a toolbar notice that was easy to miss.
+- The scan-time compose file warning on the Docker page is now red.
+
 ## 1.0.0-rc.3
 
 - Docker scans now probe whether the agent can write each compose file and the Docker page names the exact file with the one-time fix command before an update is attempted.

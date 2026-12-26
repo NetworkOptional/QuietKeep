@@ -4,7 +4,7 @@ Standalone desktop app for Debian 13, Ubuntu and Windows 11 that keeps the Linux
 
 ## Status
 
-**Release candidate.** QuietKeep v1.0.0-rc.3 is feature complete for the 1.0.0 release and is being soaked on a live homelab before the final tag. Download the `.deb` or the Windows setup from the [v1.0.0-rc.3 release](https://github.com/NetworkOptional/QuietKeep/releases/tag/v1.0.0-rc.3) or build from source.
+**Release candidate.** QuietKeep v1.0.0-rc.4 is feature complete for the 1.0.0 release and is being soaked on a live homelab before the final tag. Download the `.deb` or the Windows setup from the [v1.0.0-rc.4 release](https://github.com/NetworkOptional/QuietKeep/releases/tag/v1.0.0-rc.4) or build from source.
 
 QuietKeep manages hosts through a small agent installed on each one. There is no SSH access, no passwords and no shared keys: the app and every agent prove their identity to each other with their own keys over an encrypted connection. Releases before 1.0 used SSH keys during development; that transport is gone.
 

@@ -37,10 +37,21 @@ fn is_database(image: &str) -> bool {
     name.contains("postgres") || name.contains("postgis") || ["mysql", "mariadb", "mongo", "timescaledb"].contains(&name)
 }
 
+/// Permission errors carry the remediation command and deserve a modal instead of a
+/// toolbar notice, because a green or amber banner is too easy to miss for a blocking problem.
+fn report_result(notice: RwSignal<Option<String>>, perm_error: RwSignal<Option<String>>, m: String) {
+    if m.contains("cannot write") {
+        perm_error.set(Some(m));
+    } else {
+        notice.set(Some(m));
+    }
+}
+
 #[component]
 pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
     let hosts = RwSignal::new(Vec::<DockerHost>::new());
     let notice = RwSignal::new(None::<String>);
+    let perm_error = RwSignal::new(None::<String>);
     let busy = RwSignal::new(false);
     let dialog = RwSignal::new(None::<UpdateDialog>);
     let tag_dialog = RwSignal::new(None::<TagDialog>);
@@ -86,7 +97,7 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
         notice.set(Some(format!("Removing {} images on {host}...", images.len())));
         spawn_local(async move {
             match api::docker_remove_images(id, images).await {
-                Ok(m) | Err(m) => notice.set(Some(m)),
+                Ok(m) | Err(m) => report_result(notice, perm_error, m),
             }
             busy.set(false);
             load();
@@ -138,7 +149,7 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
         notice.set(Some(format!("Updating {} on {}...", d.project, d.host)));
         spawn_local(async move {
             match api::update_compose(d.id, d.project).await {
-                Ok(m) | Err(m) => notice.set(Some(m)),
+                Ok(m) | Err(m) => report_result(notice, perm_error, m),
             }
             busy.set(false);
             load();
@@ -197,7 +208,7 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
         notice.set(Some(format!("Moving {} on {} to docker compose...", d.container, d.host)));
         spawn_local(async move {
             match api::docker_move_to_compose(d.id, d.container).await {
-                Ok(m) | Err(m) => notice.set(Some(m)),
+                Ok(m) | Err(m) => report_result(notice, perm_error, m),
             }
             busy.set(false);
             load();
@@ -216,7 +227,7 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
                 api::docker_update_tag(d.id, d.container, d.preview.major).await
             };
             match r {
-                Ok(m) | Err(m) => notice.set(Some(m)),
+                Ok(m) | Err(m) => report_result(notice, perm_error, m),
             }
             busy.set(false);
             load();
@@ -232,7 +243,7 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
         notice.set(Some(format!("Removing {container} from {host}...")));
         spawn_local(async move {
             match api::docker_remove_rollback(id, container).await {
-                Ok(m) | Err(m) => notice.set(Some(m)),
+                Ok(m) | Err(m) => report_result(notice, perm_error, m),
             }
             busy.set(false);
             load();
@@ -312,7 +323,7 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
                         {unwritable.iter().map(|f| {
                             let cmd = format!("sudo chgrp quietkeep {f} && sudo chmod g+w {f}");
                             view! {
-                                <div class="status-line warn compose-warn">
+                                <div class="status-line bad compose-warn">
                                     <div>
                                         {format!("QuietKeep cannot write {f}, so image updates for this project will fail. On this host run once: ")}
                                         <code class="compose-fix">{cmd}</code>
@@ -548,6 +559,21 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
                         <div class="modal-actions">
                             <button class="btn" on:click=move |_| tag_dialog.set(None)>"Cancel"</button>
                             <button class="btn warn" on:click=confirm_tag>{if d.pin { "Move pin".to_string() } else { format!("Update to {}", d.preview.new_image) }}</button>
+                        </div>
+                    })}
+                </div>
+            </div>
+        </Show>
+        <Show when=move || perm_error.with(|e| e.is_some())>
+            <div class="modal-backdrop">
+                <div class="modal">
+                    {move || perm_error.get().map(|m| view! {
+                        <h2 class="error">"QuietKeep cannot write the file"</h2>
+                        <p>"The agent runs as its own unprivileged user and this file belongs to someone else. QuietKeep does not write through sudo or the docker daemon, so the fix is yours to make once on the host:"</p>
+                        <p class="fingerprint mono">{m.split("run once: ").nth(1).filter(|c| !c.is_empty()).map(str::to_string).unwrap_or_else(|| m.clone())}</p>
+                        <p>"After running it, retry the update. The user guide explains this design in the compose file permissions answer."</p>
+                        <div class="modal-actions">
+                            <button class="btn primary" on:click=move |_| perm_error.set(None)>"Close"</button>
                         </div>
                     })}
                 </div>
