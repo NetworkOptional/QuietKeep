@@ -641,7 +641,7 @@ not json"#;
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod set_image_tests {
     use super::SET_IMAGE;
 
