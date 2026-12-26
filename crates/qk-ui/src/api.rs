@@ -214,6 +214,36 @@ pub async fn get_scan_interval() -> Result<u32, String> {
     invoke("get_scan_interval", JsValue::UNDEFINED).await
 }
 
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct UpdateState {
+    pub current: String,
+    pub latest: Option<String>,
+    pub url: Option<String>,
+    pub checked_at: i64,
+    pub newer: bool,
+    pub error: Option<String>,
+}
+
+pub async fn get_update_state() -> Result<UpdateState, String> {
+    invoke("get_update_state", JsValue::UNDEFINED).await
+}
+
+pub async fn check_updates_now() -> Result<UpdateState, String> {
+    invoke("check_updates_now", JsValue::UNDEFINED).await
+}
+
+pub async fn get_update_check_interval() -> Result<u32, String> {
+    invoke("get_update_check_interval", JsValue::UNDEFINED).await
+}
+
+pub async fn set_update_check_interval(minutes: u32) -> Result<u32, String> {
+    #[derive(Serialize)]
+    struct A {
+        minutes: u32,
+    }
+    invoke("set_update_check_interval", args(&A { minutes })).await
+}
+
 pub async fn set_scan_interval(minutes: u32) -> Result<u32, String> {
     #[derive(Serialize)]
     struct A {
@@ -355,12 +385,12 @@ pub async fn open_cve_page(cve: String, site: &'static str) -> Result<(), String
     invoke("open_cve_page", args(&A { cve, site })).await
 }
 
-pub async fn open_link(url: &'static str) -> Result<(), String> {
+pub async fn open_link(url: impl Into<String>) -> Result<(), String> {
     #[derive(Serialize)]
     struct A {
-        url: &'static str,
+        url: String,
     }
-    invoke("open_link", args(&A { url })).await
+    invoke("open_link", args(&A { url: url.into() })).await
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

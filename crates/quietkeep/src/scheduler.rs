@@ -14,10 +14,11 @@ fn now() -> i64 {
 }
 
 pub fn start(app: AppHandle) {
+    let scan_app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep(TICK).await;
-            let state = app.state::<AppState>();
+            let state = scan_app.state::<AppState>();
             let interval = scan_interval(&state) as i64 * 60;
             if interval == 0 {
                 continue;
@@ -32,7 +33,37 @@ pub fn start(app: AppHandle) {
                 continue;
             }
             let _ = store(&state).set_setting(LAST_AUTO_SCAN_KEY, &now().to_string());
-            let _ = scan_trusted(&app, true).await;
+            let _ = scan_trusted(&scan_app, true).await;
+        }
+    });
+
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(TICK).await;
+            let state = app.state::<AppState>();
+            let interval = crate::commands::update_check_interval(&state) as i64 * 60;
+            if interval == 0 {
+                continue;
+            }
+            let last = store(&state)
+                .get_setting(crate::updates::LAST_CHECK_KEY)
+                .ok()
+                .flatten()
+                .and_then(|v| v.parse::<i64>().ok())
+                .unwrap_or(0);
+            if now() - last < interval {
+                continue;
+            }
+            let _ = store(&state).set_setting(crate::updates::LAST_CHECK_KEY, &now().to_string());
+            if let Ok(Ok((latest, url, newer))) = tauri::async_runtime::spawn_blocking(crate::updates::check_now).await {
+                let s = store(&state);
+                let _ = s.set_setting(crate::updates::LATEST_KEY, &latest);
+                let _ = s.set_setting(crate::updates::URL_KEY, &url);
+                let _ = s.set_setting(crate::updates::ERROR_KEY, "");
+                if newer {
+                    let _ = s.log_activity("settings.update_check", None, &format!("Update check: version {latest} is available"));
+                }
+            }
         }
     });
 }

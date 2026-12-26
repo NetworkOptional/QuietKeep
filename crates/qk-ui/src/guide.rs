@@ -191,6 +191,22 @@ pub fn GuidePanel() -> impl IntoView {
                 "stop and disable the quietkeep-agent service, delete its files and remove the quietkeep user. "
                 "The agent never changes anything else on the computer."
             </p>
+            <p><strong>"How do I know when a new version of QuietKeep is out?"</strong></p>
+            <p>
+                "The Settings page has an update check. It asks GitHub for the public release listing and tells "
+                "you whether a newer version exists, nothing more. It never downloads and never installs. "
+                "Downloading the package, verifying it against the published checksums and installing it stay "
+                "manual and deliberate, done by you rather than by code, because an update channel that fetches "
+                "and runs code on its own is exactly how supply chain attacks succeed. This is deliberate design, "
+                "not a missing feature."
+            </p>
+            <p>
+                "The check is manual by default: press the button when you want to know. If you prefer, it can "
+                "run once a day or once a week and a small note appears in the sidebar when a newer version "
+                "exists. Either way the only information leaving your machine is the plain request to GitHub: "
+                "no identifiers, no counters, nothing about your hosts. When a newer version exists the note "
+                "links to the release page and the rest is yours to verify and install."
+            </p>
             <p><strong>"When and how do I update the agent?"</strong></p>
             <p>
                 "Not with every release. The agent only needs updating when the release notes say a feature "

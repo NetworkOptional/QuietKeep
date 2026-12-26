@@ -4,6 +4,7 @@ mod agent;
 mod commands;
 mod migration;
 mod scheduler;
+mod updates;
 
 use std::sync::Mutex;
 
@@ -131,6 +132,10 @@ fn main() {
             commands::scan_all,
             commands::get_scan_interval,
             commands::set_scan_interval,
+            commands::get_update_state,
+            commands::check_updates_now,
+            commands::get_update_check_interval,
+            commands::set_update_check_interval,
             commands::check_privileged,
             commands::run_action,
             commands::docker_status,

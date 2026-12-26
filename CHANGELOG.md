@@ -2,6 +2,11 @@
 
 QuietKeep follows semantic versioning. Versions below 1.0.0 are pre-release builds of the Rust rewrite.
 
+## 1.0.0-rc.5
+
+- New update awareness on the Settings page: a manual Check now button plus optional daily or weekly automatic checks, off by default. When a newer release exists a note appears in the sidebar with a link to the release page. The check informs only; it never downloads or installs anything, and the reasoning is documented in the guide.
+- The user guide gains an agent update answer and an update check answer.
+
 ## 1.0.0-rc.4
 
 - Compose file permission errors now open a centered red dialog with the remediation command instead of a toolbar notice that was easy to miss.

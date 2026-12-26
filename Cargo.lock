@@ -3286,7 +3286,7 @@ dependencies = [
 
 [[package]]
 name = "qk-agent"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "qk-collect",
  "qk-core",
@@ -3301,7 +3301,7 @@ dependencies = [
 
 [[package]]
 name = "qk-collect"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "qk-core",
  "serde",
@@ -3312,7 +3312,7 @@ dependencies = [
 
 [[package]]
 name = "qk-core"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "csv",
  "serde",
@@ -3321,18 +3321,18 @@ dependencies = [
 
 [[package]]
 name = "qk-intel"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "qk-core",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "ureq",
+ "ureq 3.6.0",
 ]
 
 [[package]]
 name = "qk-net"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "base64 0.23.1",
  "rcgen",
@@ -3351,7 +3351,7 @@ dependencies = [
 
 [[package]]
 name = "qk-proto"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "qk-collect",
  "serde",
@@ -3360,7 +3360,7 @@ dependencies = [
 
 [[package]]
 name = "qk-store"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "qk-core",
  "rusqlite",
@@ -3370,7 +3370,7 @@ dependencies = [
 
 [[package]]
 name = "qk-ui"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "js-sys",
  "leptos",
@@ -3401,7 +3401,7 @@ dependencies = [
 
 [[package]]
 name = "quietkeep"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "qk-collect",
  "qk-core",
@@ -3410,7 +3410,9 @@ dependencies = [
  "qk-proto",
  "qk-store",
  "rustls",
+ "semver",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -3419,6 +3421,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
+ "ureq 2.12.1",
  "windows-sys 0.101.0",
 ]
 
@@ -5121,6 +5124,22 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "ureq"
+version = "2.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "02d1a66277ed75f640d608235660df48c8e3c19f3b4edb6a263315626cc3c01d"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "log",
+ "once_cell",
+ "rustls",
+ "rustls-pki-types",
+ "url",
+ "webpki-roots 0.26.11",
+]
+
+[[package]]
+name = "ureq"
 version = "3.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d14ef2a0a9a4a8ae4425f87bf7e33a29dcbb7ccfa382d5becaae62dca7e588a4"
@@ -5133,7 +5152,7 @@ dependencies = [
  "rustls-pki-types",
  "ureq-proto",
  "utf8-zero",
- "webpki-roots",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]
@@ -5502,6 +5521,15 @@ dependencies = [
  "pkg-config",
  "soup3-sys",
  "system-deps 9.0.1",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "0.26.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "521bc38abb08001b01866da9f51eb7c5d647a19260e00054a8c7fd5f9e57f7a9"
+dependencies = [
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]

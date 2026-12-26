@@ -109,6 +109,17 @@ fn App() -> impl IntoView {
     check_update();
     set_interval(check_update, std::time::Duration::from_secs(60));
 
+    let update = RwSignal::new(None::<api::UpdateState>);
+    let poll_update = move || {
+        spawn_local(async move {
+            if let Ok(u) = api::get_update_state().await {
+                update.set(Some(u));
+            }
+        })
+    };
+    poll_update();
+    set_interval(poll_update, std::time::Duration::from_secs(300));
+
     let hosts = RwSignal::new(Vec::new());
     let activity = RwSignal::new(Vec::new());
     let refresh = Callback::new(move |_| {
@@ -148,6 +159,15 @@ fn App() -> impl IntoView {
                 </nav>
                 <div class="sidebar-footer">
                     <ThemeSwitcher theme=theme />
+                    {move || update.get().filter(|u| u.newer).map(|u| view! {
+                        <button class="update-available" on:click=move |_| {
+                            if let Some(url) = u.url.clone() {
+                                spawn_local(async move {
+                                    let _ = api::open_link(url).await;
+                                });
+                            }
+                        }>{format!("v{} available", u.latest.clone().unwrap_or_default())}</button>
+                    })}
                     <div class="version">{move || format!("v{}", version.get())}</div>
                 </div>
             </aside>

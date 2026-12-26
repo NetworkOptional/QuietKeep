@@ -404,6 +404,103 @@ pub fn set_scan_interval(state: State<'_, AppState>, minutes: u32) -> CmdResult<
     Ok(minutes)
 }
 
+fn now_ts() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn update_state_from_store(s: &qk_store::Store) -> crate::updates::UpdateState {
+    let latest = s.get_setting(crate::updates::LATEST_KEY).ok().flatten();
+    let url = s.get_setting(crate::updates::URL_KEY).ok().flatten();
+    let error = s.get_setting(crate::updates::ERROR_KEY).ok().flatten().filter(|e| !e.is_empty());
+    let checked_at = s
+        .get_setting(crate::updates::LAST_CHECK_KEY)
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let newer = latest
+        .as_deref()
+        .and_then(|l| semver::Version::parse(l).ok())
+        .zip(semver::Version::parse(env!("CARGO_PKG_VERSION")).ok())
+        .map(|(l, c)| l > c)
+        .unwrap_or(false);
+    crate::updates::UpdateState {
+        current: env!("CARGO_PKG_VERSION").to_string(),
+        latest,
+        url,
+        checked_at,
+        newer,
+        error,
+    }
+}
+
+/// Reads the stored update check state without contacting anything.
+#[tauri::command]
+pub fn get_update_state(state: State<'_, AppState>) -> crate::updates::UpdateState {
+    update_state_from_store(&store(&state))
+}
+
+/// Runs the update check now. This is the only network traffic QuietKeep ever initiates
+/// for itself and it only ever runs because the user asked or enabled the timer.
+#[tauri::command]
+pub async fn check_updates_now(state: State<'_, AppState>) -> CmdResult<crate::updates::UpdateState> {
+    let result = tauri::async_runtime::spawn_blocking(crate::updates::check_now)
+        .await
+        .map_err(|e| e.to_string())?;
+    let s = store(&state);
+    s.set_setting(crate::updates::LAST_CHECK_KEY, &now_ts().to_string()).map_err(err)?;
+    match result {
+        Ok((latest, url, newer)) => {
+            s.set_setting(crate::updates::LATEST_KEY, &latest).map_err(err)?;
+            s.set_setting(crate::updates::URL_KEY, &url).map_err(err)?;
+            s.set_setting(crate::updates::ERROR_KEY, "").map_err(err)?;
+            if newer {
+                s.log_activity("settings.update_check", None, &format!("Update check: version {latest} is available"))
+                    .map_err(err)?;
+            }
+        }
+        Err(e) => {
+            s.set_setting(crate::updates::ERROR_KEY, &e).map_err(err)?;
+        }
+    }
+    Ok(update_state_from_store(&s))
+}
+
+pub fn update_check_interval(state: &State<'_, AppState>) -> u32 {
+    store(state)
+        .get_setting(crate::updates::INTERVAL_KEY)
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .filter(|v| crate::updates::INTERVALS.contains(v))
+        .unwrap_or(0)
+}
+
+#[tauri::command]
+pub fn get_update_check_interval(state: State<'_, AppState>) -> u32 {
+    update_check_interval(&state)
+}
+
+/// Automatic update checks stay off until the user picks an interval here. They inform only.
+#[tauri::command]
+pub fn set_update_check_interval(state: State<'_, AppState>, minutes: u32) -> CmdResult<u32> {
+    if !crate::updates::INTERVALS.contains(&minutes) {
+        return Err("Unsupported update check interval.".into());
+    }
+    let s = store(&state);
+    s.set_setting(crate::updates::INTERVAL_KEY, &minutes.to_string()).map_err(err)?;
+    let msg = match minutes {
+        0 => "Turned off automatic update checks".to_string(),
+        1440 => "Update checks once a day".to_string(),
+        _ => "Update checks once a week".to_string(),
+    };
+    s.log_activity("settings.update_check_interval", None, &msg).map_err(err)?;
+    Ok(minutes)
+}
+
 fn parse_action(action: &str) -> CmdResult<qk_collect::Action> {
     match action {
         "patch" => Ok(qk_collect::Action::Patch),
