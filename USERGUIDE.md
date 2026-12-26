@@ -74,14 +74,14 @@ If the agent cannot write a compose file because it belongs to root or another u
 
 ## 8. Security
 
-The Security page matches your waiting updates and Docker images against two public vulnerability lists: the CISA catalog of vulnerabilities known to be exploited and the OSV database. Downloading those lists is the only time QuietKeep ever contacts the internet and it happens only after you allow it on that page. Nothing about your computers is ever sent anywhere.
+The Security page matches your waiting updates and Docker images against two public vulnerability lists: the CISA catalog of vulnerabilities known to be exploited and the OSV database. Downloading those lists is one of only two times QuietKeep ever contacts the internet and it happens only after you allow it on that page. The other is the optional update check, which needs its own approval and is covered in the questions below. Nothing about your computers is ever sent anywhere.
 
 ## How QuietKeep protects you
 
 1. Every connection is encrypted and both sides prove their identity with keys. There are no passwords and no shared secrets to leak.
 2. The agent only understands a fixed list of requests such as scan, patch or restart a container. There is no way to make it run an arbitrary command.
 3. Root access is limited to the exact patching commands through a sudo rule the installer writes. Everything else the agent does runs as its own unprivileged user.
-4. QuietKeep never opens a network port on the computer it runs on. It only connects outward to the agents you enrolled.
+4. QuietKeep never opens a network port on the computer it runs on. It connects outward to the agents you enrolled and, only after you explicitly approve it on the Security or Settings page, to the public vulnerability lists or the release listing.
 5. Keys are pinned. If a computer ever presents a different key, everything stops until you look at it and approve the change yourself.
 
 ## Everyday questions

@@ -23,6 +23,9 @@ QuietKeep manages hosts through a small agent installed on each one. There is no
 - CISA KEV catalog with offline search, downloaded only after you allow it
 - Fixed version checks from OSV for Debian, Ubuntu, Kali, Parrot and Proxmox hosts
 - Scheduled background scans from the tray, off by default
+- Inform only update awareness: a manual or scheduled check tells you when a newer release exists, never downloads anything and requires your explicit network approval before the first request
+- Agent versions shown per host, so stale agents are visible at a glance
+- Compose file access guidance: scans detect unreachable or unwritable compose files and show the exact host computed commands that repair them
 - Panels you can hide and reorder
 - System, light and dark themes
 
@@ -39,7 +42,7 @@ QuietKeep manages hosts through a small agent installed on each one. There is no
 ## Getting started
 
 1. Install QuietKeep on your desktop or laptop.
-2. Install the agent on each Linux computer you want to manage: copy `quietkeep-agent-install.tar.gz` to the host, unpack it and run `sudo sh install-agent.sh`. The installer prints the agent fingerprint and a one-time enrollment token.
+2. Install the agent on each Linux computer you want to manage: copy `quietkeep-agent-install-VERSION.tar.gz` to the host, unpack it and run `sudo sh install-agent.sh`. The installer prints the agent fingerprint and a one-time enrollment token.
 3. In QuietKeep, add the host, verify its fingerprint against what the installer printed, trust it and enroll with the token.
 
 The in-app Guide walks through every step in detail, including what the installer changes on the host and how to undo it. The same guide ships as [USERGUIDE.md](USERGUIDE.md) so you can read it before installing anything.
