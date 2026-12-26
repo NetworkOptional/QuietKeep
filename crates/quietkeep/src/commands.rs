@@ -1222,6 +1222,13 @@ async fn apply_image_change(
 ) -> CmdResult<String> {
     let h = host(&app.state::<AppState>(), id)?;
     let name = h.spec.name.clone();
+    // A scan with a current agent already knows whether the file is writable. Refusing here
+    // beats failing deep in the orchestration and the refusal carries the remediation.
+    if let Ok(row) = container_row(&app.state::<AppState>(), id, container) {
+        if row.config_file.as_deref() == Some(file) && row.compose_writable == Some(false) {
+            return Err(format!("QuietKeep cannot write {file}. On the host run once: sudo chgrp quietkeep {file} && sudo chmod g+w {file}"));
+        }
+    }
     if h.spec.transport == qk_core::host::Transport::Agent {
         return apply_image_change_agent(app, id, &h, &name, container, file, old, new, env).await;
     }
@@ -1280,7 +1287,11 @@ async fn apply_image_change_agent(
         } else if edit.exit_status == Some(3) {
             return Err(format!("QuietKeep cannot write {file}. On the host run once: sudo chgrp quietkeep {file} && sudo chmod g+w {file}"));
         } else {
-            return Err(format!("Changing {file} failed: {}", edit.stdout.trim()));
+            let detail = edit.stdout.trim();
+            if detail.is_empty() {
+                return Err(format!("Changing {file} failed without details from the agent. An agent older than 1.0.0-rc.3 cannot say why; updating the agent on this host gives exact errors."));
+            }
+            return Err(format!("Changing {file} failed: {detail}"));
         };
         let r = match conn
             .request(&qk_proto::Request::DockerUpdateCompose { file: file.to_string() })
