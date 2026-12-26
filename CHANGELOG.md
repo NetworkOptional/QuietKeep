@@ -2,6 +2,12 @@
 
 QuietKeep follows semantic versioning. Versions below 1.0.0 are pre-release builds of the Rust rewrite.
 
+## 1.0.0-rc.6
+
+- Compose file backups now live in the agent's own backup directory instead of beside the compose file, so updates no longer need write permission on the project directory, only on the file itself.
+- The scan probe is path-aware: it detects directories that block traversal, such as private home directories, and computes the exact remediation commands on the host, including targeted ACL grants. The Docker page and update errors show those commands.
+- The agent package is now versioned by name, such as quietkeep-agent-install-1.0.0-rc.6.tar.gz.
+
 ## 1.0.0-rc.5
 
 - New update awareness on the Settings page: a manual Check now button plus optional daily or weekly automatic checks, off by default. When a newer release exists a note appears in the sidebar with a link to the release page. The check informs only; it never downloads or installs anything, and the reasoning is documented in the guide.

@@ -24,6 +24,16 @@ fn state_dir() -> PathBuf {
     std::env::var("QK_AGENT_STATE").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/etc/quietkeep-agent"))
 }
 
+/// Compose file backups live in the agent's own data directory, so updating a compose
+/// file never needs write permission on the project directory, only on the file itself.
+fn backup_dir() -> String {
+    let dir = std::env::var("QK_AGENT_BACKUP_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::path::PathBuf::from("/var/lib/quietkeep/backups"));
+    let _ = std::fs::create_dir_all(&dir);
+    dir.to_string_lossy().to_string()
+}
+
 fn os_type() -> OsType {
     let release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     let id = release
@@ -242,14 +252,14 @@ async fn docker_request(req: &Request) -> Response {
             if !valid_compose_file(file) || !valid_image_ref(old) || !valid_image_ref(new) {
                 return Response::Error("bad file or image reference".into());
             }
-            run_cmd(&qk_collect::docker::set_image_command(file, old, new)).await
+            run_cmd(&qk_collect::docker::set_image_command(file, old, new, &backup_dir())).await
         }
         Request::DockerEditEnvTag { file, repo, old_tag, new_tag } => {
             let valid_tag = |t: &str| !t.is_empty() && t.len() <= 128 && t.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'));
             if !valid_compose_file(file) || !valid_image_ref(repo) || !valid_tag(old_tag) || !valid_tag(new_tag) {
                 return Response::Error("bad file, repository or tag".into());
             }
-            run_cmd(&qk_collect::docker::set_env_tag_command(file, repo, old_tag, new_tag)).await
+            run_cmd(&qk_collect::docker::set_env_tag_command(file, repo, old_tag, new_tag, &backup_dir())).await
         }
         Request::DockerUpdateCompose { file } => {
             if !valid_compose_file(file) {

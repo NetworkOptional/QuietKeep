@@ -296,13 +296,21 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
                     (None, None, _) => view! { <span class="muted">"Not scanned"</span> }.into_any(),
                     _ => view! { <span class="muted">{format!("Scanned {}", ago(h.docker_scan_at))}</span> }.into_any(),
                 };
-                let unwritable: Vec<String> = {
+                let unwritable: Vec<(String, String)> = {
                     let mut seen = std::collections::BTreeSet::new();
                     h.containers
                         .iter()
                         .filter(|c| c.compose_writable == Some(false))
-                        .filter_map(|c| c.config_file.clone())
-                        .filter(|f| seen.insert(f.clone()))
+                        .filter_map(|c| {
+                            c.config_file.clone().map(|f| {
+                                let fix = c
+                                    .compose_fix
+                                    .clone()
+                                    .unwrap_or_else(|| format!("sudo chgrp quietkeep {f} && sudo chmod g+w {f}"));
+                                (f, fix)
+                            })
+                        })
+                        .filter(|(f, _)| seen.insert(f.clone()))
                         .collect()
                 };
                 view! {
@@ -320,13 +328,12 @@ pub fn DockerPanel(refresh: Callback<()>) -> impl IntoView {
                             <button class="btn small primary" disabled=move || !trusted || busy.get()
                                 on:click=move |_| scan_one(id, name_scan.clone())>"Scan"</button>
                         </div>
-                        {unwritable.iter().map(|f| {
-                            let cmd = format!("sudo chgrp quietkeep {f} && sudo chmod g+w {f}");
+                        {unwritable.iter().map(|(f, cmd)| {
                             view! {
                                 <div class="status-line bad compose-warn">
                                     <div>
                                         {format!("QuietKeep cannot write {f}, so image updates for this project will fail. On this host run once: ")}
-                                        <code class="compose-fix">{cmd}</code>
+                                        <code class="compose-fix">{cmd.clone()}</code>
                                         " Then scan again. The user guide explains why this is the only permission QuietKeep asks for."
                                     </div>
                                 </div>

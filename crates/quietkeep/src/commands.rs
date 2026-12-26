@@ -760,6 +760,7 @@ async fn docker_one(app: &AppHandle, h: Host) -> CmdResult<()> {
                         stopped_days: None,
                         snoozed: false,
                         compose_writable: c.compose_writable,
+                        compose_fix: c.compose_fix,
                     };
                     let a = a.and_then(|a| {
                         let known = |k: &Option<String>| k.as_deref().is_some_and(|k| k != "unknown");
@@ -1196,7 +1197,7 @@ fn tag_update_target(state: &State<'_, AppState>, id: i64, container: &str, majo
 
 fn preview_steps(file: &str, old: &str, new: &str, env: bool) -> Vec<String> {
     let mut steps = vec![
-        format!("cp -p {file} {file}.quietkeep-<date>.bak"),
+        format!("cp -p {file} into the agent backup directory"),
         format!("In {file}: image: {old}  becomes  image: {new}"),
     ];
     if env {
@@ -1231,7 +1232,11 @@ async fn apply_image_change(
     // beats failing deep in the orchestration and the refusal carries the remediation.
     if let Ok(row) = container_row(&app.state::<AppState>(), id, container) {
         if row.config_file.as_deref() == Some(file) && row.compose_writable == Some(false) {
-            return Err(format!("QuietKeep cannot write {file}. On the host run once: sudo chgrp quietkeep {file} && sudo chmod g+w {file}"));
+            let fix = row
+                .compose_fix
+                .clone()
+                .unwrap_or_else(|| format!("sudo chgrp quietkeep {file} && sudo chmod g+w {file}"));
+            return Err(format!("QuietKeep cannot write {file}. On the host run once: {fix}"));
         }
     }
     if h.spec.transport == qk_core::host::Transport::Agent {

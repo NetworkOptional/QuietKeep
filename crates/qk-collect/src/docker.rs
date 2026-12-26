@@ -37,6 +37,11 @@ pub struct Container {
     /// `None` when the container has no compose file or the probe did not run.
     #[serde(default)]
     pub compose_writable: Option<bool>,
+    /// The exact commands that fix compose file access, computed on the host at scan time.
+    /// Covers traversal through private directories as well as file ownership, so one run
+    /// of the block repairs the common cases in a single pass.
+    #[serde(default)]
+    pub compose_fix: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -78,6 +83,7 @@ pub fn parse_ps(output: &str) -> Vec<Container> {
             configured_image: None,
             finished_at: None,
             compose_writable: None,
+            compose_fix: None,
         })
         .collect()
 }
@@ -91,23 +97,69 @@ pub async fn inventory(conn: &impl Runner) -> Result<Vec<Container>> {
 
 /// True when every file in the possibly comma-separated compose file label can be
 /// opened for writing by the current user. Opening does not modify the file.
-fn compose_file_writable(paths: &str) -> bool {
-    paths.split(',').all(|p| {
-        let p = p.trim();
-        !p.is_empty()
-            && std::fs::metadata(p).map(|m| m.is_file()).unwrap_or(false)
-            && std::fs::OpenOptions::new().write(true).open(p).is_ok()
-    })
+fn write_open(p: &str) -> bool {
+    std::fs::OpenOptions::new().write(true).open(p).is_ok()
+}
+
+/// Diagnoses compose file access end to end and builds the commands that repair it.
+/// Traversal through private directories, such as a home directory without execute
+/// permission for others, blocks the agent before ownership ever matters, so the fix
+/// leads with a targeted ACL grant and always ends with the file delegation. Running
+/// the whole block once repairs the common layouts; rare deeper blockers surface on
+/// the next scan the same way.
+fn compose_access(file: &str) -> (bool, Option<String>) {
+    if write_open(file) {
+        return (true, None);
+    }
+    let file_fix = format!("sudo chgrp quietkeep {file} && sudo chmod g+w {file}");
+    if std::fs::metadata(file).is_ok() {
+        return (false, Some(file_fix));
+    }
+    // The file cannot even be reached. stat of a component needs execute only on its
+    // parents, so the parent of the first component whose stat fails is the blocker.
+    let mut blocker: Option<String> = None;
+    let mut acc = std::path::PathBuf::from("/");
+    if let Some(parent) = std::path::Path::new(file).parent() {
+        for comp in parent.components().skip(1) {
+            acc.push(comp);
+            if std::fs::metadata(&acc).is_err() {
+                blocker = acc.parent().map(|p| p.to_string_lossy().to_string());
+                break;
+            }
+        }
+    }
+    let fix = match blocker {
+        Some(dir) => format!("sudo setfacl -m u:quietkeep:x {dir} && {file_fix}"),
+        None => file_fix,
+    };
+    (false, Some(fix))
 }
 
 /// Fills `compose_writable` by probing each unique compose file on the local filesystem.
 /// Runs on the host being scanned, so the probe reflects the agent user's permissions.
+/// Compose projects can layer several files as a comma-separated list. The project is
+/// writable only when every file is, and the fix is every file's commands in sequence.
+fn compose_access_all(paths: &str) -> (bool, Option<String>) {
+    let mut all_writable = true;
+    let mut fixes: Vec<String> = Vec::new();
+    for p in paths.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let (w, fix) = compose_access(p);
+        all_writable &= w;
+        if let Some(f) = fix {
+            fixes.push(f);
+        }
+    }
+    let fix = if fixes.is_empty() { None } else { Some(fixes.join(" && ")) };
+    (all_writable, fix)
+}
+
 pub fn probe_compose_writable(containers: &mut [Container]) {
-    let mut cache: HashMap<String, bool> = HashMap::new();
+    let mut cache: HashMap<String, (bool, Option<String>)> = HashMap::new();
     for c in containers.iter_mut() {
         if let Some(f) = &c.config_file {
-            let w = *cache.entry(f.clone()).or_insert_with(|| compose_file_writable(f));
+            let (w, fix) = cache.entry(f.clone()).or_insert_with(|| compose_access_all(f)).clone();
             c.compose_writable = Some(w);
+            c.compose_fix = fix;
         }
     }
 }
@@ -253,9 +305,10 @@ pub async fn check_updates(
     Ok(())
 }
 
-pub(crate) const SET_IMAGE: &str = r#"f=$1; old=$2; new=$3
+pub(crate) const SET_IMAGE: &str = r#"f=$1; old=$2; new=$3; bd=$4
 [ -w "$f" ] || { echo "cannot write $f"; exit 3; }
-tmp="$f.quietkeep-tmp"
+bn=$(echo "$f" | sed 's,/,%,g')
+tmp="$bd/$bn.quietkeep-tmp"
 awk -v old="$old" -v new="$new" 'BEGIN { sq = sprintf("%c", 39) }
 { line = $0
   if (match(line, /^[ \t]*image:[ \t]*/)) {
@@ -266,28 +319,29 @@ awk -v old="$old" -v new="$new" 'BEGIN { sq = sprintf("%c", 39) }
   }
   print line }
 END { exit c ? 0 : 4 }' "$f" > "$tmp" || { rc=$?; rm -f "$tmp"; exit $rc; }
-bak="$f.quietkeep-$(date +%Y%m%d-%H%M%S).bak"
+bak="$bd/$bn.$(date +%Y%m%d-%H%M%S).bak"
 cp -p "$f" "$bak" && cat "$tmp" > "$f" && rm -f "$tmp" && echo "$bak""#;
 
 /// Backs up a compose file, then changes every `image: <old>` line to `image: <new>`. Prints the
 /// backup path. Exits 3 when the file is not writable and 4 when no line matches exactly.
-pub fn set_image_command(file: &str, old: &str, new: &str) -> Command {
-    Command::new("sh").args(["-c", SET_IMAGE, "sh", file, old, new])
+pub fn set_image_command(file: &str, old: &str, new: &str, backup_dir: &str) -> Command {
+    Command::new("sh").args(["-c", SET_IMAGE, "sh", file, old, new, backup_dir])
 }
 
-pub(crate) const SET_ENV_TAG: &str = r#"f=$1; repo=$2; old=$3; new=$4; e="$(dirname "$f")/.env"
+pub(crate) const SET_ENV_TAG: &str = r#"f=$1; repo=$2; old=$3; new=$4; bd=$5; e="$(dirname "$f")/.env"
 var=$(grep -E '^[[:space:]]*image:' "$f" | grep -F "$repo:\${" | sed -n 's/.*:\${\([A-Za-z0-9_]*\).*/\1/p' | head -n 1)
 [ -n "$var" ] || exit 4
 [ -w "$e" ] || { echo "cannot write $e"; exit 3; }
 grep -qxF "$var=$old" "$e" || { echo "$var in $e is not set to $old"; exit 4; }
-bak="$e.quietkeep-$(date +%Y%m%d-%H%M%S).bak"
+bn=$(echo "$e" | sed 's,/,%,g')
+bak="$bd/$bn.$(date +%Y%m%d-%H%M%S).bak"
 cp -p "$e" "$bak" && awk -v k="$var" -v o="$old" -v n="$new" '$0 == k "=" o { print k "=" n; next } { print }' "$bak" > "$e" && echo "$bak""#;
 
 /// For images whose tag comes from a variable, such as `image: app:${APP_VERSION:-latest}`,
 /// backs up the `.env` file next to the compose file and changes `APP_VERSION=<old>` to
 /// `<new>`. Prints the backup path. Exits 4 when the image does not use a variable.
-pub fn set_env_tag_command(file: &str, repository: &str, old_tag: &str, new_tag: &str) -> Command {
-    Command::new("sh").args(["-c", SET_ENV_TAG, "sh", file, repository, old_tag, new_tag])
+pub fn set_env_tag_command(file: &str, repository: &str, old_tag: &str, new_tag: &str, backup_dir: &str) -> Command {
+    Command::new("sh").args(["-c", SET_ENV_TAG, "sh", file, repository, old_tag, new_tag, backup_dir])
 }
 
 pub const MOVE_TO_COMPOSE: &str = r#"c=$1; restart=$2; d="$HOME/$c"; f="$d/compose.yaml"; old="$c-quietkeep-old"
@@ -592,10 +646,13 @@ mod set_image_tests {
     use super::SET_IMAGE;
 
     fn run(file: &std::path::Path, old: &str, new: &str) -> std::process::Output {
+        let bd = std::env::temp_dir().join(format!("qk-backups-{}", std::process::id()));
+        std::fs::create_dir_all(&bd).unwrap();
         std::process::Command::new("sh")
             .args(["-c", SET_IMAGE, "sh"])
             .arg(file)
             .args([old, new])
+            .arg(&bd)
             .output()
             .unwrap()
     }
@@ -778,5 +835,67 @@ mod image_tests {
         assert_eq!(images[0].id, a);
         assert_eq!(images[0].tag, "1.27");
         assert!(!valid_image_id("sha256:ABC"));
+    }
+}
+
+#[cfg(test)]
+mod compose_access_tests {
+    use super::compose_access_all;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn writable_file_needs_no_fix() {
+        let dir = std::env::temp_dir().join(format!("qk-access-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("compose.yaml");
+        std::fs::write(&f, "services: {}\n").unwrap();
+        let (w, fix) = compose_access_all(f.to_str().unwrap());
+        assert!(w);
+        assert!(fix.is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn unreachable_file_reports_traversal_fix() {
+        // root-owned style layout: a directory the test user cannot enter
+        let base = std::env::temp_dir().join(format!("qk-access-blocked-{}", std::process::id()));
+        let inner = base.join("private").join("proj");
+        std::fs::create_dir_all(&inner).unwrap();
+        let f = inner.join("compose.yaml");
+        std::fs::write(&f, "services: {}\n").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o444)).unwrap();
+        std::fs::set_permissions(base.join("private"), std::fs::Permissions::from_mode(0o000)).unwrap();
+        let (w, fix) = compose_access_all(f.to_str().unwrap());
+        if nix_free_uid_check() {
+            assert!(!w);
+            let fix = fix.expect("a fix should be computed");
+            assert!(fix.contains("setfacl -m u:quietkeep:x"), "fix was: {fix}");
+            assert!(fix.contains("chgrp quietkeep"), "fix was: {fix}");
+        }
+        std::fs::set_permissions(base.join("private"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    // root ignores permission bits, so the assertions only hold for unprivileged test runners
+    fn nix_free_uid_check() -> bool {
+        std::process::Command::new("id")
+            .arg("-u")
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim() != "0")
+            .unwrap_or(false)
+    }
+
+    #[test]
+    fn multi_file_projects_combine_fixes() {
+        let dir = std::env::temp_dir().join(format!("qk-access-multi-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a.yaml");
+        let b = dir.join("b.yaml");
+        std::fs::write(&a, "services: {}\n").unwrap();
+        std::fs::write(&b, "services: {}\n").unwrap();
+        let joined = format!("{}, {}", a.display(), b.display());
+        let (w, _) = compose_access_all(&joined);
+        assert!(w);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

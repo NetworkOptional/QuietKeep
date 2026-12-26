@@ -300,6 +300,8 @@ pub struct ContainerRow {
     pub snoozed: bool,
     #[serde(default)]
     pub compose_writable: Option<bool>,
+    #[serde(default)]
+    pub compose_fix: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

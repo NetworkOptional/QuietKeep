@@ -27,8 +27,8 @@ pub fn GuidePanel() -> impl IntoView {
                 "this part again when the agent itself is updated."
             </p>
             <ol class="steps">
-                <li>"Copy the agent package to the computer. The package is the file quietkeep-agent-install.tar.gz and it contains the agent program, its installer and its service definition."</li>
-                <li>"Unpack it: "<span class="mono">"tar xzf quietkeep-agent-install.tar.gz"</span></li>
+                <li>"Copy the agent package to the computer. The package is the file quietkeep-agent-install-VERSION.tar.gz and it contains the agent program, its installer and its service definition."</li>
+                <li>"Unpack it: "<span class="mono">"tar xzf quietkeep-agent-install-*.tar.gz"</span></li>
                 <li>"Run the installer as root: "<span class="mono">"sudo sh install-agent.sh"</span></li>
             </ol>
             <p>"The installer does five things, all visible in its output:"</p>
@@ -224,11 +224,28 @@ pub fn GuidePanel() -> impl IntoView {
             <p><strong>"Image updates fail because QuietKeep cannot write the compose file."</strong></p>
             <p>
                 "Compose files often belong to root or to whichever user created them and the agent runs as its "
-                "own unprivileged user, so it cannot always write them. When a scan finds this, the Docker page "
-                "names the exact file and shows the command to run once on that host. The probe needs a current agent; older agents simply do not report it. The command is: "
-                <span class="mono">"sudo chgrp quietkeep FILE && sudo chmod g+w FILE"</span>
-                " with FILE replaced by the path shown. This gives the quietkeep group write permission on that "
-                "one file and nothing else. Updates work from then on."
+                "own unprivileged user, so it cannot always write them. Two different problems can block it. The "
+                "file itself may deny write permission. Or the path to it may be unreachable: a compose file "
+                "inside a private home directory cannot even be read by the agent, because the home directory "
+                "refuses traversal to anyone but its owner. When a scan finds either problem, the Docker page "
+                "names the exact file and shows the command block that repairs it, computed on the host itself. "
+                "The probe needs a current agent; older agents simply do not report it."
+            </p>
+            <p>
+                "A typical block looks like: "
+                <span class="mono">"sudo setfacl -m u:quietkeep:x /home/you && sudo chgrp quietkeep FILE && sudo chmod g+w FILE"</span>
+                " with the paths replaced by the real ones shown. The first command appears only when a directory "
+                "blocks traversal and it grants the quietkeep user alone the right to pass through that directory. "
+                "It cannot list or read anything there; traversal only. The other two delegate write permission on "
+                "the one file to the quietkeep group and nothing else. Run the block once per project, scan again "
+                "and updates work from then on. Rare layouts with several blocking directories converge the same "
+                "way: each scan recomputes what remains."
+            </p>
+            <p>
+                "Backups live with the agent, not beside your files. Before changing anything the agent copies "
+                "the original into its own backup directory, so updating a compose file never needs write "
+                "permission on the project directory, only on the file itself. The update message names the "
+                "backup path."
             </p>
             <p>
                 "Why does QuietKeep not fix this itself? Two other designs were considered and rejected. The "
@@ -236,9 +253,9 @@ pub fn GuidePanel() -> impl IntoView {
                 "write permission far beyond the one file and every added privilege is more attack surface if "
                 "the agent is ever compromised. It could also write through the docker daemon itself, since the "
                 "docker group is effectively root access, but relying on that violates the spirit of least "
-                "privilege even though it does not violate the letter. Asking you to delegate write permission "
-                "on exactly the files you choose keeps the agent honest: it can never write anything you did not "
-                "explicitly allow."
+                "privilege even though it does not violate the letter. Asking you to delegate access on exactly "
+                "the paths you choose keeps the agent honest: it can never write anything you did not explicitly "
+                "allow."
             </p>
         </section>
     }

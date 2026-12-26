@@ -29,6 +29,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0018_agent_detected.sql"),
     include_str!("migrations/0019_compose_writable.sql"),
     include_str!("migrations/0020_agent_version.sql"),
+    include_str!("migrations/0021_compose_fix.sql"),
 ];
 
 /// A host's reported release and whether a package list was collected.
@@ -128,6 +129,8 @@ pub struct ContainerRow {
     pub snoozed: bool,
     /// Whether the agent user can write the compose file, probed at scan time.
     pub compose_writable: Option<bool>,
+    /// The exact commands that repair compose file access, computed on the host.
+    pub compose_fix: Option<String>,
 }
 
 /// One installed package on a saved host, with the host's OS release.
@@ -484,14 +487,14 @@ pub fn record_docker(&mut self, id: i64, containers: &[ContainerRow]) -> Result<
             let mut ins = tx.prepare(
                 "INSERT OR REPLACE INTO containers
                  (host_id, name, image, state, status, project, service, config_file, update_available, update_note,
-                  update_kind, latest_tag, major_tag, configured_image, latest_digest, finished_at, compose_writable)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                  update_kind, latest_tag, major_tag, configured_image, latest_digest, finished_at, compose_writable, compose_fix)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
             )?;
             for c in containers {
                 ins.execute(params![
                     id, c.name, c.image, c.state, c.status, c.project, c.service, c.config_file, c.update_available,
                     c.update_note, c.update_kind, c.latest_tag, c.major_tag, c.configured_image, c.latest_digest, c.finished_at,
-                    c.compose_writable
+                    c.compose_writable, c.compose_fix
                 ])?;
             }
         }
@@ -545,7 +548,7 @@ pub fn record_docker(&mut self, id: i64, containers: &[ContainerRow]) -> Result<
                     CASE WHEN finished_at IS NULL THEN NULL ELSE (unixepoch() - finished_at) / 86400 END,
                     EXISTS(SELECT 1 FROM docker_snoozes s WHERE s.host_id = containers.host_id
                            AND s.container = containers.name AND s.major_tag = containers.major_tag),
-                    compose_writable
+                    compose_writable, compose_fix
              FROM containers WHERE host_id = ?1 ORDER BY project IS NULL, project, name",
         )?;
         for h in &mut hosts {
@@ -570,6 +573,7 @@ pub fn record_docker(&mut self, id: i64, containers: &[ContainerRow]) -> Result<
                         stopped_days: r.get(15)?,
                         snoozed: r.get(16)?,
                         compose_writable: r.get(17)?,
+                        compose_fix: r.get(18)?,
                     })
                 })?
                 .collect::<std::result::Result<_, _>>()?;
@@ -961,6 +965,7 @@ mod tests {
             stopped_days: None,
             snoozed: false,
             compose_writable: Some(true),
+            compose_fix: None,
         };
         store.record_docker(id, std::slice::from_ref(&c)).unwrap();
         let d = &store.docker_status().unwrap()[0];
