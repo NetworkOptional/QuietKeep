@@ -191,11 +191,25 @@ pub fn GuidePanel() -> impl IntoView {
                 "stop and disable the quietkeep-agent service, delete its files and remove the quietkeep user. "
                 "The agent never changes anything else on the computer."
             </p>
+            <p><strong>"When and how do I update the agent?"</strong></p>
+            <p>
+                "Not with every release. The agent only needs updating when the release notes say a feature "
+                "lives in the agent itself, because most changes are in the app alone. Mixed versions are safe: "
+                "an older agent keeps working, it simply cannot provide data it does not know about and the app "
+                "quietly goes without. One example is the compose file permission probe, which runs on the host "
+                "and therefore needs the agent it first shipped with or newer."
+            </p>
+            <p>
+                "Updating is the same motion as installing: copy the new agent package to the computer, unpack "
+                "it and run the installer as root again. It replaces the program and restarts the service. The "
+                "identity key, the trust and the enrollment all survive, so nothing needs to be redone in the "
+                "app and the computer never needs re-enrolling."
+            </p>
             <p><strong>"Image updates fail because QuietKeep cannot write the compose file."</strong></p>
             <p>
                 "Compose files often belong to root or to whichever user created them and the agent runs as its "
                 "own unprivileged user, so it cannot always write them. When a scan finds this, the Docker page "
-                "names the exact file and shows the command to run once on that host: "
+                "names the exact file and shows the command to run once on that host. The probe needs a current agent; older agents simply do not report it. The command is: "
                 <span class="mono">"sudo chgrp quietkeep FILE && sudo chmod g+w FILE"</span>
                 " with FILE replaced by the path shown. This gives the quietkeep group write permission on that "
                 "one file and nothing else. Updates work from then on."
