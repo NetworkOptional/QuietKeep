@@ -2,6 +2,10 @@
 
 QuietKeep follows semantic versioning. Versions below 1.0.0 are pre-release builds of the Rust rewrite.
 
+## 1.0.0-rc.7
+
+- The compose access remediation now installs the acl package first when the host lacks it, since minimal cloud images ship without setfacl.
+
 ## 1.0.0-rc.6
 
 - Compose file backups now live in the agent's own backup directory instead of beside the compose file, so updates no longer need write permission on the project directory, only on the file itself.

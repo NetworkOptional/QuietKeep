@@ -129,7 +129,7 @@ fn compose_access(file: &str) -> (bool, Option<String>) {
         }
     }
     let fix = match blocker {
-        Some(dir) => format!("sudo setfacl -m u:quietkeep:x {dir} && {file_fix}"),
+        Some(dir) => format!("{}sudo setfacl -m u:quietkeep:x {dir} && {file_fix}", acl_install_prefix()),
         None => file_fix,
     };
     (false, Some(fix))
@@ -137,6 +137,25 @@ fn compose_access(file: &str) -> (bool, Option<String>) {
 
 /// Fills `compose_writable` by probing each unique compose file on the local filesystem.
 /// Runs on the host being scanned, so the probe reflects the agent user's permissions.
+/// Minimal images often lack the acl package, so a remediation that needs setfacl
+/// first installs it with whatever package manager the host has. Empty when setfacl
+/// is already present or no known package manager exists.
+fn acl_install_prefix() -> &'static str {
+    if std::path::Path::new("/usr/bin/setfacl").exists() || std::path::Path::new("/bin/setfacl").exists() {
+        return "";
+    }
+    if std::path::Path::new("/usr/bin/apt-get").exists() {
+        return "sudo apt-get install -y acl && ";
+    }
+    if std::path::Path::new("/usr/bin/pacman").exists() {
+        return "sudo pacman -S --noconfirm acl && ";
+    }
+    if std::path::Path::new("/usr/bin/dnf").exists() {
+        return "sudo dnf install -y acl && ";
+    }
+    ""
+}
+
 /// Compose projects can layer several files as a comma-separated list. The project is
 /// writable only when every file is, and the fix is every file's commands in sequence.
 fn compose_access_all(paths: &str) -> (bool, Option<String>) {
