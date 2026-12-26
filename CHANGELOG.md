@@ -4,6 +4,8 @@ QuietKeep follows semantic versioning. Versions below 1.0.0 are pre-release buil
 
 ## 1.0.0-rc.7
 
+- Update checks now require explicit network approval before the first check runs, manual or automatic. The consent dialog explains exactly what leaves the machine, approval can be withdrawn at any time and withdrawing turns automatic checks off.
+- The user guide documents where update alerts appear: a note in the sidebar visible on every screen.
 - The compose access remediation now installs the acl package first when the host lacks it, since minimal cloud images ship without setfacl.
 
 ## 1.0.0-rc.6

@@ -226,6 +226,18 @@ pub struct UpdateState {
     pub error: Option<String>,
 }
 
+pub async fn get_update_consent() -> Result<Option<bool>, String> {
+    invoke("get_update_consent", JsValue::UNDEFINED).await
+}
+
+pub async fn set_update_consent(approved: bool) -> Result<(), String> {
+    #[derive(Serialize)]
+    struct A {
+        approved: bool,
+    }
+    invoke("set_update_consent", args(&A { approved })).await
+}
+
 pub async fn get_update_state() -> Result<UpdateState, String> {
     invoke("get_update_state", JsValue::UNDEFINED).await
 }

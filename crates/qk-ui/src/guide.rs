@@ -201,11 +201,18 @@ pub fn GuidePanel() -> impl IntoView {
                 "not a missing feature."
             </p>
             <p>
-                "The check is manual by default: press the button when you want to know. If you prefer, it can "
-                "run once a day or once a week and a small note appears in the sidebar when a newer version "
-                "exists. Either way the only information leaving your machine is the plain request to GitHub: "
-                "no identifiers, no counters, nothing about your hosts. When a newer version exists the note "
-                "links to the release page and the rest is yours to verify and install."
+                "Nothing contacts anything until you approve it. The first time you press Check now, QuietKeep "
+                "explains exactly what leaves the machine and asks for network approval. One plain HTTPS request "
+                "to GitHub, no identifiers, no counters, nothing about your hosts. Without approval no check "
+                "ever runs, manual or automatic. Approval can be withdrawn on the same page at any time and "
+                "withdrawing also turns automatic checks off, because off means off."
+            </p>
+            <p>
+                "The check is manual by default even after approval: press the button when you want to know. "
+                "If you prefer, it can run once a day or once a week. When a newer version exists a small note "
+                "appears in the sidebar at the bottom left, visible on every screen rather than only in "
+                "settings, and it stays until you are current again. The note links to the release page and "
+                "the rest is yours to verify and install."
             </p>
             <p><strong>"When and how do I update the agent?"</strong></p>
             <p>

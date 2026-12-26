@@ -134,6 +134,8 @@ fn main() {
             commands::set_scan_interval,
             commands::get_update_state,
             commands::check_updates_now,
+            commands::get_update_consent,
+            commands::set_update_consent,
             commands::get_update_check_interval,
             commands::set_update_check_interval,
             commands::check_privileged,

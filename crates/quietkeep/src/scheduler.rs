@@ -41,6 +41,9 @@ pub fn start(app: AppHandle) {
         loop {
             tokio::time::sleep(TICK).await;
             let state = app.state::<AppState>();
+            if crate::commands::update_consent(&state) != Some(true) {
+                continue;
+            }
             let interval = crate::commands::update_check_interval(&state) as i64 * 60;
             if interval == 0 {
                 continue;

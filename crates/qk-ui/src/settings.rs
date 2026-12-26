@@ -37,12 +37,17 @@ pub fn SettingsPanel(refresh: Callback<()>) -> impl IntoView {
     let update_state = RwSignal::new(None::<api::UpdateState>);
     let update_notice = RwSignal::new(None::<String>);
     let checking = RwSignal::new(false);
+    let consent = RwSignal::new(None::<Option<bool>>);
+    let ask_consent = RwSignal::new(false);
     spawn_local(async move {
         if let Ok(v) = api::get_update_check_interval().await {
             update_interval.set(v);
         }
         if let Ok(u) = api::get_update_state().await {
             update_state.set(Some(u));
+        }
+        if let Ok(c) = api::get_update_consent().await {
+            consent.set(Some(c));
         }
     });
     let change_update = move |ev: leptos::ev::Event| {
@@ -57,7 +62,7 @@ pub fn SettingsPanel(refresh: Callback<()>) -> impl IntoView {
             }
         })
     };
-    let check_now = move |_| {
+    let run_check = move || {
         checking.set(true);
         update_notice.set(None);
         spawn_local(async move {
@@ -66,6 +71,37 @@ pub fn SettingsPanel(refresh: Callback<()>) -> impl IntoView {
                 Err(e) => update_notice.set(Some(e)),
             }
             checking.set(false);
+        })
+    };
+    let check_now = move |_| {
+        match consent.get() {
+            Some(Some(true)) => run_check(),
+            _ => ask_consent.set(true),
+        }
+    };
+    let allow_checks = move |_| {
+        ask_consent.set(false);
+        spawn_local(async move {
+            if api::set_update_consent(true).await.is_ok() {
+                consent.set(Some(Some(true)));
+                run_check();
+            }
+        })
+    };
+    let decline_checks = move |_| {
+        ask_consent.set(false);
+        spawn_local(async move {
+            let _ = api::set_update_consent(false).await;
+            consent.set(Some(Some(false)));
+        })
+    };
+    let withdraw = move |_| {
+        spawn_local(async move {
+            if api::set_update_consent(false).await.is_ok() {
+                consent.set(Some(Some(false)));
+                update_interval.set(0);
+                update_notice.set(Some("Network approval withdrawn. Automatic checks are off.".into()));
+            }
         })
     };
     let change = move |ev: leptos::ev::Event| {
@@ -155,7 +191,47 @@ pub fn SettingsPanel(refresh: Callback<()>) -> impl IntoView {
                     </div>
                 }
             })}
+            {move || match consent.get() {
+                Some(Some(true)) => view! {
+                    <p class="muted small">
+                        "Network approval is given. "
+                        <button class="btn small" on:click=withdraw>"Withdraw approval"</button>
+                    </p>
+                }.into_any(),
+                Some(Some(false)) => view! {
+                    <p class="muted small">"Network approval is declined. No check runs and nothing leaves this machine."</p>
+                }.into_any(),
+                _ => view! {
+                    <p class="muted small">"No network approval yet. The first check asks before anything leaves this machine."</p>
+                }.into_any(),
+            }}
+            {move || if update_interval.get() > 0 && consent.get() != Some(Some(true)) {
+                view! { <p class="status-line warn">"Automatic checks are set but cannot run without network approval."</p> }.into_any()
+            } else {
+                view! {}.into_any()
+            }}
         </section>
+        <Show when=move || ask_consent.get()>
+            <div class="modal-backdrop">
+                <div class="modal">
+                    <h2>"Allow update checks?"</h2>
+                    <p>
+                        "Checking for updates makes one plain HTTPS request to GitHub for the public release "
+                        "listing. Nothing else leaves this machine: no identifiers, no counters, nothing about "
+                        "your hosts. This is the only network traffic QuietKeep ever initiates for itself and it "
+                        "never downloads or installs anything."
+                    </p>
+                    <p>
+                        "Allowing covers the button and the automatic timer if you enable one. You can withdraw "
+                        "approval here at any time, which also turns automatic checks off."
+                    </p>
+                    <div class="modal-actions">
+                        <button class="btn" on:click=decline_checks>"No thanks"</button>
+                        <button class="btn primary" on:click=allow_checks>"Allow update checks"</button>
+                    </div>
+                </div>
+            </div>
+        </Show>
         <crate::layout::PanelLayoutCard />
         <section class="card">
             <h2>"About QuietKeep"</h2>

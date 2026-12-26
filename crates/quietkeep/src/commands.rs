@@ -448,10 +448,43 @@ pub fn get_update_state(state: State<'_, AppState>) -> crate::updates::UpdateSta
     update_state_from_store(&store(&state))
 }
 
+pub const UPDATE_CONSENT_KEY: &str = "update_check.consent";
+
+pub fn update_consent(state: &State<'_, AppState>) -> Option<bool> {
+    store(state)
+        .get_setting(UPDATE_CONSENT_KEY)
+        .ok()
+        .flatten()
+        .map(|v| v == "yes")
+}
+
+#[tauri::command]
+pub fn get_update_consent(state: State<'_, AppState>) -> Option<bool> {
+    update_consent(&state)
+}
+
+/// Records the user's decision about update check network traffic. Revoking also turns
+/// off automatic checks, because off means off: no traffic at all from then on.
+#[tauri::command]
+pub fn set_update_consent(state: State<'_, AppState>, approved: bool) -> CmdResult<()> {
+    let s = store(&state);
+    s.set_setting(UPDATE_CONSENT_KEY, if approved { "yes" } else { "no" }).map_err(err)?;
+    if !approved {
+        s.set_setting(crate::updates::INTERVAL_KEY, "0").map_err(err)?;
+        s.log_activity("settings.update_consent", None, "Update check network approval withdrawn").map_err(err)?;
+    } else {
+        s.log_activity("settings.update_consent", None, "Update check network approval given").map_err(err)?;
+    }
+    Ok(())
+}
+
 /// Runs the update check now. This is the only network traffic QuietKeep ever initiates
 /// for itself and it only ever runs because the user asked or enabled the timer.
 #[tauri::command]
 pub async fn check_updates_now(state: State<'_, AppState>) -> CmdResult<crate::updates::UpdateState> {
+    if update_consent(&state) != Some(true) {
+        return Err("Update checks need your network approval first. QuietKeep never contacts anything without it.".into());
+    }
     let result = tauri::async_runtime::spawn_blocking(crate::updates::check_now)
         .await
         .map_err(|e| e.to_string())?;
